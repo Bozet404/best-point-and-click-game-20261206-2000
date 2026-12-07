@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Ferry at Brinewick — a point and click tale</title>
+<style>
+  :root {
+    --ink: #f3e9d2;
+    --ink-dim: #c9b896;
+    --panel: #16222e;
+    --panel-edge: #3d5a6b;
+    --brass: #e0a83c;
+    --brass-soft: #f6cf7d;
+    --teal: #1d4e5f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(120% 120% at 50% 0%, #20384a 0%, #0b141d 70%);
+    color: var(--ink);
+    font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 10px;
+  }
+  #stage {
+    width: min(1280px, 100%);
+    background: var(--panel);
+    border: 2px solid var(--panel-edge);
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(246,207,125,.12);
+    overflow: hidden;
+    user-select: none;
+  }
+  #topbar {
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 16px;
+    background: linear-gradient(180deg, #1d3040, #14232f);
+    border-bottom: 1px solid var(--panel-edge);
+  }
+  #title { font-size: 21px; letter-spacing: .04em; color: var(--brass-soft); white-space: nowrap; }
+  #title small { display: block; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+  #objective { flex: 1; font-style: italic; font-size: 14.5px; color: var(--ink-dim); text-align: center; }
+  .toolbtn {
+    font-family: inherit; font-size: 13.5px; color: var(--ink);
+    background: #22384a; border: 1px solid var(--panel-edge); border-radius: 8px;
+    padding: 6px 12px; cursor: pointer;
+  }
+  .toolbtn:hover { background: #2b475e; border-color: var(--brass); }
+  #scene-wrap { position: relative; line-height: 0; background: #0d1a26; }
+  #scene { width: 100%; height: auto; display: block; cursor: crosshair; }
+  #cursor-label {
+    position: absolute; pointer-events: none; z-index: 5;
+    background: rgba(10, 20, 30, .88); color: var(--brass-soft);
+    border: 1px solid rgba(224,168,60,.55); border-radius: 6px;
+    font-size: 14px; padding: 3px 9px; transform: translate(14px, 16px);
+    opacity: 0; transition: opacity .12s; white-space: nowrap; line-height: 1.25;
+  }
+  #dialogue {
+    min-height: 74px; padding: 10px 18px 8px;
+    background: linear-gradient(180deg, #182a3a, #101e2a);
+    border-top: 1px solid var(--panel-edge);
+  }
+  #speaker { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--brass); margin-bottom: 3px; }
+  #line { font-size: 18.5px; line-height: 1.35; }
+  #choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  #choices:empty { display: none; }
+  .choice {
+    font-family: inherit; font-size: 15px; font-style: italic; color: var(--ink);
+    background: #243d52; border: 1px solid var(--panel-edge); border-radius: 999px;
+    padding: 5px 14px; cursor: pointer;
+  }
+  .choice:hover { border-color: var(--brass); color: var(--brass-soft); }
+  #bottombar {
+    display: flex; align-items: stretch; gap: 14px;
+    padding: 10px 16px 12px;
+    background: linear-gradient(180deg, #14232f, #0e1a25);
+    border-top: 1px solid var(--panel-edge);
+  }
+  #verbs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .verb {
+    font-family: inherit; font-size: 15px; color: var(--ink);
+    background: #1d3040; border: 1px solid var(--panel-edge); border-radius: 8px;
+    padding: 7px 16px; cursor: pointer; text-align: left;
+  }
+  .verb .key { color: var(--ink-dim); font-size: 11px; margin-left: 6px; }
+  .verb:hover { border-color: var(--brass); }
+  .verb.active { background: var(--teal); border-color: var(--brass); color: var(--brass-soft); }
+  #inventory-wrap { flex: 1; }
+  #inventory-label { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 5px; }
+  #inventory { display: flex; gap: 8px; min-height: 58px; }
+  .slot {
+    width: 58px; height: 58px; border-radius: 10px; position: relative;
+    background: radial-gradient(90% 90% at 50% 30%, #2a4359, #16242f);
+    border: 1px solid var(--panel-edge);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .slot.filled { cursor: pointer; }
+  .slot.filled:hover { border-color: var(--brass); }
+  .slot.selected { border-color: var(--brass); box-shadow: 0 0 0 2px rgba(224,168,60,.45), 0 0 14px rgba(224,168,60,.35); }
+  .slot svg { width: 40px; height: 40px; }
+  .slot .slot-name {
+    position: absolute; left: 50%; bottom: -2px; transform: translate(-50%, 100%);
+    font-size: 11px; color: var(--ink-dim); white-space: nowrap; display: none;
+  }
+  #selected-note { align-self: center; font-style: italic; font-size: 14.5px; color: var(--brass-soft); max-width: 230px; }
+  #ending-veil {
+    position: absolute; inset: 0; z-index: 8; display: none;
+    align-items: center; justify-content: center; text-align: center;
+    background: linear-gradient(180deg, rgba(16,32,48,.05), rgba(10,20,32,.32));
+  }
+  #ending-card {
+    background: rgba(14, 26, 38, .9); border: 1px solid var(--brass);
+    border-radius: 14px; padding: 26px 38px; max-width: 620px; line-height: 1.45;
+  }
+  #ending-card h2 { color: var(--brass-soft); font-size: 30px; margin-bottom: 8px; font-weight: normal; }
+  #ending-card p { font-size: 17px; font-style: italic; color: var(--ink); }
+  #play-again {
+    margin-top: 16px; font-family: inherit; font-size: 16px; cursor: pointer;
+    color: #14232f; background: var(--brass-soft); border: none; border-radius: 999px; padding: 9px 26px;
+  }
+  #play-again:hover { background: var(--brass); }
+</style>
+</head>
+<body>
+<main id="stage">
+  <header id="topbar">
+    <div id="title">The Last Ferry at Brinewick<small>a point &amp; click tale</small></div>
+    <div id="objective">Light the pier lantern and ring the tide bell before the fog takes the last ferry.</div>
+    <button class="toolbtn" id="btn-hint" type="button">Hint</button>
+    <button class="toolbtn" id="btn-sound" type="button">Sound: on</button>
+    <button class="toolbtn" id="btn-restart" type="button">Restart</button>
+  </header>
+  <div id="scene-wrap">
+    <canvas id="scene" width="1280" height="540"></canvas>
+    <div id="cursor-label"></div>
+    <div id="ending-veil">
+      <div id="ending-card">
+        <h2>The ferry comes home</h2>
+        <p id="ending-text"></p>
+        <button id="play-again" type="button">Play again</button>
+      </div>
+    </div>
+  </div>
+  <section id="dialogue" aria-live="polite">
+    <div id="speaker">Wren</div>
+    <div id="line"></div>
+    <div id="choices"></div>
+  </section>
+  <footer id="bottombar">
+    <nav id="verbs" aria-label="Verbs">
+      <button class="verb" data-verb="walk" type="button">Walk<span class="key">1</span></button>
+      <button class="verb" data-verb="look" type="button">Look<span class="key">2</span></button>
+      <button class="verb" data-verb="talk" type="button">Talk<span class="key">3</span></button>
+      <button class="verb" data-verb="use" type="button">Use<span class="key">4</span></button>
+    </nav>
+    <div id="inventory-wrap">
+      <div id="inventory-label">Wren's satchel — click an object, then click where it belongs</div>
+      <div id="inventory"></div>
+    </div>
+    <div id="selected-note"></div>
+  </footer>
+</main>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
